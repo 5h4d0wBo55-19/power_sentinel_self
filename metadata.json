@@ -1,0 +1,6 @@
+{
+  "name": "SENTINEL Autonomous Operations",
+  "description": "AI-powered Autonomous Operations & Performance Remediation console with real-time LCP/TBT/SI telemetry, multi-language backend diagnostics, email OTP authentication, and incoming network traffic safety scanning.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

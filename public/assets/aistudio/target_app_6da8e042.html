@@ -1,0 +1,233 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>EdgeCommerce Gateway — Monitored Service</title>
+  <style>
+    :root {
+      --amoled: #000000;
+      --glass: rgba(12, 12, 15, 0.74);
+      --border: rgba(220, 20, 60, 0.24);
+      --crimson: #dc143c;
+      --crimson-bright: #ff1e42;
+      --text: #f5f5f7;
+      --muted: #9ca3af;
+      --ok: #10b981;
+      --warn: #f59e0b;
+      --font-sans: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      --font-mono: "JetBrains Mono", Consolas, monospace;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      background: var(--amoled);
+      color: var(--text);
+      font-family: var(--font-sans);
+      min-height: 100vh;
+      background-image:
+        radial-gradient(circle at 80% 10%, rgba(220, 20, 60, 0.14), transparent 45%),
+        radial-gradient(rgba(220, 20, 60, 0.14) 1px, transparent 1px);
+      background-size: 100% 100%, 28px 28px;
+      padding: 24px 18px 40px;
+    }
+
+    .wrap {
+      max-width: 960px;
+      margin: 0 auto;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+
+    .glass {
+      background: var(--glass);
+      backdrop-filter: blur(18px);
+      -webkit-backdrop-filter: blur(18px);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 18px 20px;
+      box-shadow: 0 12px 36px rgba(0, 0, 0, 0.75);
+    }
+
+    .header {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    h1 {
+      font-size: 16px;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+    }
+
+    h1 span { color: var(--crimson-bright); }
+
+    .sub { font-size: 12px; color: var(--muted); margin-top: 3px; }
+
+    .status-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      padding: 6px 12px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      font-family: var(--font-mono);
+      font-size: 11.5px;
+    }
+
+    .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--ok); }
+    .dot.bad { background: var(--crimson-bright); box-shadow: 0 0 12px var(--crimson-bright); }
+    .dot.warn { background: var(--warn); }
+
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+      gap: 10px;
+    }
+
+    .comp-card {
+      background: rgba(255, 255, 255, 0.02);
+      border: 1px solid rgba(255, 255, 255, 0.07);
+      border-radius: 12px;
+      padding: 12px 14px;
+    }
+
+    .comp-name { font-family: var(--font-mono); font-size: 12px; color: var(--text); }
+    .comp-state { font-family: var(--font-mono); font-size: 11px; margin-top: 4px; color: var(--ok); }
+    .comp-state.down { color: var(--crimson-bright); }
+    .comp-state.degraded { color: var(--warn); }
+
+    .btn-row { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+
+    .btn {
+      font-family: var(--font-mono);
+      font-size: 11.5px;
+      padding: 8px 13px;
+      border-radius: 9px;
+      border: 1px solid var(--border);
+      background: rgba(220, 20, 60, 0.09);
+      color: var(--text);
+      cursor: pointer;
+      transition: all 0.2s ease;
+    }
+
+    .btn:hover { background: rgba(220, 20, 60, 0.24); border-color: var(--crimson-bright); }
+    .btn-clear { background: rgba(16, 185, 129, 0.12); border-color: rgba(16, 185, 129, 0.35); color: #a7f3d0; }
+
+    pre {
+      background: rgba(0, 0, 0, 0.65);
+      border: 1px solid rgba(255, 255, 255, 0.06);
+      border-radius: 10px;
+      padding: 12px;
+      font-family: var(--font-mono);
+      font-size: 11.5px;
+      color: #d1d5db;
+      overflow-x: auto;
+      max-height: 200px;
+    }
+
+    footer {
+      text-align: center;
+      font-size: 11.5px;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      color: #52525b;
+      margin-top: 4px;
+    }
+
+    footer span { color: var(--crimson-bright); font-weight: 700; }
+  </style>
+</head>
+<body>
+  <main class="wrap">
+    <section class="glass header">
+      <div>
+        <h1>EDGECOMMERCE <span>GATEWAY</span></h1>
+        <div class="sub">Monitored FastAPI Production Target • Connected to SENTINEL</div>
+      </div>
+      <div class="status-pill">
+        <span class="dot" id="dot"></span>
+        <span id="status-text">HEALTHY</span>
+      </div>
+    </section>
+
+    <section class="glass">
+      <div style="font-size:12px;letter-spacing:0.08em;text-transform:uppercase;color:var(--muted);margin-bottom:10px;">
+        Live Service Components
+      </div>
+      <div class="grid" id="comp-grid"></div>
+    </section>
+
+    <section class="glass">
+      <div style="font-size:12px;letter-spacing:0.08em;text-transform:uppercase;color:var(--muted);">
+        Introduce Operational Failure (Chaos Controls)
+      </div>
+      <div class="btn-row">
+        <button class="btn" onclick="inject('db_pool_exhaustion')">Exhaust DB Pool (503)</button>
+        <button class="btn" onclick="inject('auth_service_crash')">Crash Auth Worker (502)</button>
+        <button class="btn" onclick="inject('high_latency')">Inject High Latency</button>
+        <button class="btn" onclick="inject('cache_corruption')">Corrupt Cache (500)</button>
+        <button class="btn" onclick="inject('memory_leak')">Trigger Memory Leak</button>
+        <button class="btn btn-clear" onclick="clearFault()">Manual Reset</button>
+      </div>
+    </section>
+
+    <section class="glass">
+      <div style="font-size:12px;letter-spacing:0.08em;text-transform:uppercase;color:var(--muted);margin-bottom:10px;">
+        Recent Application Logs
+      </div>
+      <pre id="log-box">Loading telemetry...</pre>
+    </section>
+
+    <footer>Made by <span>4nonymous</span></footer>
+  </main>
+
+  <script>
+    async function poll() {
+      try {
+        const res = await fetch("/health");
+        const data = await res.json();
+        const dot = document.getElementById("dot");
+        const st = document.getElementById("status-text");
+        dot.className = "dot" + (data.status === "healthy" ? "" : data.status === "degraded" ? " warn" : " bad");
+        st.textContent = `${data.status.toUpperCase()} (${res.status}) • ${data.probe_latency_ms}ms`;
+
+        const grid = document.getElementById("comp-grid");
+        grid.innerHTML = Object.entries(data.components || {}).map(([name, state]) => `
+          <div class="comp-card">
+            <div class="comp-name">${name}</div>
+            <div class="comp-state ${state}">${state.toUpperCase()}</div>
+          </div>
+        `).join("");
+
+        const logs = (data.logs || []).slice(-10).map(l => `[${l.timestamp}] ${l.level.padEnd(8)} ${l.service}: ${l.message}`).join("\n");
+        document.getElementById("log-box").textContent = logs || "No logs yet.";
+      } catch (e) {
+        document.getElementById("status-text").textContent = "UNREACHABLE";
+      }
+    }
+
+    async function inject(fault) {
+      await fetch("/chaos/inject", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ fault })
+      });
+      poll();
+    }
+
+    async function clearFault() {
+      await fetch("/chaos/clear", { method: "POST" });
+      poll();
+    }
+
+    poll();
+    setInterval(poll, 1500);
+  </script>
+</body>
+</html>

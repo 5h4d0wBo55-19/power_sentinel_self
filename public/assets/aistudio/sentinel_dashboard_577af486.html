@@ -1,0 +1,970 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SENTINEL - ERROR REMEDIATION</title>
+  <style>
+    :root {
+      --amoled: #000000;
+      --glass-bg: rgba(10, 10, 13, 0.72);
+      --glass-bg-hover: rgba(18, 12, 16, 0.84);
+      --glass-border: rgba(220, 20, 60, 0.22);
+      --glass-border-bright: rgba(255, 30, 66, 0.55);
+      --crimson: #dc143c;
+      --crimson-bright: #ff1e42;
+      --crimson-deep: #7f0d22;
+      --crimson-glow: rgba(220, 20, 60, 0.16);
+      --text-primary: #f5f5f7;
+      --text-secondary: #9ca3af;
+      --text-muted: #52525b;
+      --ok: #10b981;
+      --ok-dim: rgba(16, 185, 129, 0.14);
+      --warn: #f59e0b;
+      --warn-dim: rgba(245, 158, 11, 0.14);
+      --radius: 16px;
+      --radius-sm: 10px;
+      --font-sans: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      --font-mono: "JetBrains Mono", "Fira Code", Consolas, monospace;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    html, body {
+      background: var(--amoled);
+      color: var(--text-primary);
+      font-family: var(--font-sans);
+      min-height: 100vh;
+      overflow-x: hidden;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    /* Techy AMOLED Background: micro-grid, dot-matrix, subtle circuit lines & crimson ambient glow */
+    .tech-bg {
+      position: fixed;
+      inset: 0;
+      z-index: 0;
+      pointer-events: none;
+      background-color: #000000;
+      background-image:
+        radial-gradient(circle at 85% 12%, rgba(220, 20, 60, 0.13) 0%, transparent 42%),
+        radial-gradient(circle at 12% 88%, rgba(153, 27, 27, 0.11) 0%, transparent 45%),
+        radial-gradient(rgba(220, 20, 60, 0.16) 1px, transparent 1px),
+        linear-gradient(to right, rgba(255, 255, 255, 0.025) 1px, transparent 1px),
+        linear-gradient(to bottom, rgba(255, 255, 255, 0.025) 1px, transparent 1px);
+      background-size: 100% 100%, 100% 100%, 28px 28px, 56px 56px, 56px 56px;
+    }
+
+    .tech-circuit {
+      position: fixed;
+      inset: 0;
+      z-index: 0;
+      pointer-events: none;
+      opacity: 0.18;
+    }
+
+    /* Smooth Liquid Glass Card */
+    .glass {
+      background: var(--glass-bg);
+      backdrop-filter: blur(18px) saturate(140%);
+      -webkit-backdrop-filter: blur(18px) saturate(140%);
+      border: 1px solid var(--glass-border);
+      border-radius: var(--radius);
+      box-shadow:
+        0 12px 40px rgba(0, 0, 0, 0.75),
+        inset 0 1px 0 rgba(255, 255, 255, 0.05);
+      transition: border-color 0.25s ease, transform 0.25s ease, background 0.25s ease;
+    }
+
+    .glass:hover {
+      border-color: rgba(220, 20, 60, 0.36);
+    }
+
+    .shell {
+      position: relative;
+      z-index: 1;
+      max-width: 1360px;
+      margin: 0 auto;
+      padding: 20px 20px 36px;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+
+    /* Top Header */
+    .topbar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 14px;
+      padding: 14px 20px;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+    }
+
+    .brand-mark {
+      width: 40px;
+      height: 40px;
+      border-radius: 11px;
+      background: linear-gradient(145deg, rgba(220, 20, 60, 0.28), rgba(0, 0, 0, 0.9));
+      border: 1px solid var(--glass-border-bright);
+      display: grid;
+      place-items: center;
+      box-shadow: 0 0 22px rgba(220, 20, 60, 0.25);
+      flex-shrink: 0;
+    }
+
+    .brand h1 {
+      font-size: 16px;
+      font-weight: 700;
+      letter-spacing: 0.09em;
+      text-transform: uppercase;
+      color: var(--text-primary);
+    }
+
+    .brand h1 span {
+      color: var(--crimson-bright);
+    }
+
+    .brand p {
+      font-size: 12px;
+      color: var(--text-secondary);
+      margin-top: 2px;
+    }
+
+    .top-actions {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      padding: 6px 12px;
+      border-radius: 999px;
+      font-size: 11.5px;
+      font-weight: 600;
+      letter-spacing: 0.04em;
+      border: 1px solid var(--glass-border);
+      background: rgba(255, 255, 255, 0.02);
+      color: var(--text-secondary);
+    }
+
+    .dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: var(--ok);
+      box-shadow: 0 0 10px var(--ok);
+    }
+
+    .dot.crimson {
+      background: var(--crimson-bright);
+      box-shadow: 0 0 12px var(--crimson-bright);
+      animation: pulse 1.2s infinite;
+    }
+
+    .dot.warn {
+      background: var(--warn);
+      box-shadow: 0 0 10px var(--warn);
+    }
+
+    @keyframes pulse {
+      0%, 100% { opacity: 1; transform: scale(1); }
+      50% { opacity: 0.45; transform: scale(1.3); }
+    }
+
+    .btn {
+      appearance: none;
+      border: 1px solid var(--glass-border);
+      background: rgba(220, 20, 60, 0.08);
+      color: var(--text-primary);
+      font-family: inherit;
+      font-size: 12px;
+      font-weight: 600;
+      padding: 7px 14px;
+      border-radius: var(--radius-sm);
+      cursor: pointer;
+      text-decoration: none;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      transition: transform 0.18s ease, background 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease;
+    }
+
+    .btn:hover {
+      background: rgba(220, 20, 60, 0.18);
+      border-color: var(--glass-border-bright);
+      transform: translateY(-1px);
+    }
+
+    .btn:active { transform: translateY(0); }
+
+    .btn-crimson {
+      background: linear-gradient(135deg, var(--crimson), #9f1239);
+      border-color: var(--crimson-bright);
+      box-shadow: 0 4px 18px rgba(220, 20, 60, 0.3);
+    }
+
+    .btn-crimson:hover {
+      background: linear-gradient(135deg, var(--crimson-bright), var(--crimson));
+    }
+
+    .btn-ghost {
+      background: rgba(255, 255, 255, 0.03);
+      border-color: rgba(255, 255, 255, 0.1);
+      color: var(--text-secondary);
+    }
+
+    /* KPI Strip */
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 14px;
+    }
+
+    .kpi-card {
+      padding: 16px 18px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .kpi-label {
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: var(--text-secondary);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .kpi-value {
+      font-family: var(--font-mono);
+      font-size: 24px;
+      font-weight: 700;
+      color: var(--text-primary);
+    }
+
+    .kpi-sub {
+      font-size: 11.5px;
+      color: var(--text-muted);
+    }
+
+    /* Main Workspace Grid */
+    .main-grid {
+      display: grid;
+      grid-template-columns: 1.05fr 1fr;
+      gap: 16px;
+    }
+
+    .panel {
+      padding: 18px 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .panel-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    .panel-title {
+      font-size: 12px;
+      font-weight: 700;
+      letter-spacing: 0.09em;
+      text-transform: uppercase;
+      color: var(--text-secondary);
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .panel-title::before {
+      content: "";
+      width: 3px;
+      height: 13px;
+      border-radius: 3px;
+      background: var(--crimson-bright);
+      box-shadow: 0 0 10px var(--crimson);
+    }
+
+    .tag {
+      font-family: var(--font-mono);
+      font-size: 10.5px;
+      padding: 3px 8px;
+      border-radius: 6px;
+      background: rgba(255, 255, 255, 0.04);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      color: var(--text-secondary);
+    }
+
+    /* NetworkX Topology SVG */
+    .topology-box {
+      position: relative;
+      border-radius: var(--radius-sm);
+      border: 1px solid rgba(255, 255, 255, 0.06);
+      background: rgba(0, 0, 0, 0.55);
+      padding: 10px;
+      min-height: 230px;
+    }
+
+    .topology-svg {
+      width: 100%;
+      height: 215px;
+      display: block;
+    }
+
+    /* Sparkline */
+    .spark-wrap {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 10px 14px;
+      border-radius: var(--radius-sm);
+      background: rgba(255, 255, 255, 0.02);
+      border: 1px solid rgba(255, 255, 255, 0.05);
+    }
+
+    .spark-meta {
+      font-size: 11px;
+      color: var(--text-secondary);
+      min-width: 115px;
+    }
+
+    .spark-meta strong {
+      display: block;
+      font-family: var(--font-mono);
+      font-size: 14px;
+      color: var(--text-primary);
+    }
+
+    .spark-svg {
+      flex: 1;
+      height: 38px;
+    }
+
+    /* Chaos / Fault Simulation Controls */
+    .fault-bar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    .fault-btn {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      padding: 6px 10px;
+      border-radius: 8px;
+      border: 1px solid rgba(220, 20, 60, 0.28);
+      background: rgba(220, 20, 60, 0.06);
+      color: #fda4af;
+      cursor: pointer;
+      transition: all 0.2s ease;
+    }
+
+    .fault-btn:hover {
+      background: rgba(220, 20, 60, 0.22);
+      border-color: var(--crimson-bright);
+      color: #ffffff;
+    }
+
+    /* Autonomous Remediation Pipeline */
+    .stepper {
+      display: grid;
+      grid-template-columns: repeat(5, 1fr);
+      gap: 6px;
+    }
+
+    .step-item {
+      text-align: center;
+      padding: 7px 4px;
+      border-radius: 8px;
+      font-family: var(--font-mono);
+      font-size: 10px;
+      font-weight: 600;
+      letter-spacing: 0.05em;
+      color: var(--text-muted);
+      background: rgba(255, 255, 255, 0.02);
+      border: 1px solid rgba(255, 255, 255, 0.05);
+      transition: all 0.25s ease;
+    }
+
+    .step-item.active {
+      color: #ffffff;
+      background: rgba(220, 20, 60, 0.22);
+      border-color: var(--crimson-bright);
+      box-shadow: 0 0 16px rgba(220, 20, 60, 0.25);
+    }
+
+    .step-item.done {
+      color: var(--ok);
+      background: var(--ok-dim);
+      border-color: rgba(16, 185, 129, 0.35);
+    }
+
+    .diagnosis-card {
+      border-radius: var(--radius-sm);
+      padding: 14px 16px;
+      background: rgba(255, 255, 255, 0.02);
+      border: 1px solid rgba(255, 255, 255, 0.06);
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      min-height: 175px;
+    }
+
+    .diagnosis-card.alert-active {
+      background: rgba(220, 20, 60, 0.07);
+      border-color: rgba(220, 20, 60, 0.38);
+    }
+
+    .diag-head {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .diag-title {
+      font-size: 14px;
+      font-weight: 600;
+      color: var(--text-primary);
+    }
+
+    .diag-body {
+      font-size: 12.5px;
+      color: var(--text-secondary);
+      line-height: 1.55;
+    }
+
+    .evidence-list {
+      list-style: none;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .evidence-list li {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      color: #fda4af;
+      background: rgba(0, 0, 0, 0.55);
+      padding: 5px 9px;
+      border-radius: 6px;
+      border-left: 2px solid var(--crimson);
+      overflow-wrap: anywhere;
+    }
+
+    /* Live Feed */
+    .log-stream {
+      background: rgba(0, 0, 0, 0.65);
+      border: 1px solid rgba(255, 255, 255, 0.06);
+      border-radius: var(--radius-sm);
+      padding: 10px 12px;
+      font-family: var(--font-mono);
+      font-size: 11px;
+      max-height: 145px;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+    }
+
+    .log-line {
+      display: flex;
+      gap: 8px;
+      color: var(--text-secondary);
+      line-height: 1.4;
+    }
+
+    .log-time { color: var(--text-muted); flex-shrink: 0; }
+    .log-tag {
+      font-weight: 700;
+      min-width: 66px;
+      flex-shrink: 0;
+      color: var(--crimson-bright);
+    }
+    .log-tag.ok { color: var(--ok); }
+    .log-tag.sys { color: var(--text-secondary); }
+
+    /* Incident History Table */
+    .table-wrap {
+      overflow-x: auto;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 12px;
+    }
+
+    th {
+      text-align: left;
+      font-size: 10.5px;
+      text-transform: uppercase;
+      letter-spacing: 0.07em;
+      color: var(--text-muted);
+      padding: 8px 10px;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.07);
+    }
+
+    td {
+      padding: 10px;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.04);
+      color: var(--text-secondary);
+      vertical-align: middle;
+    }
+
+    tr:last-child td { border-bottom: none; }
+
+    .badge {
+      display: inline-block;
+      font-family: var(--font-mono);
+      font-size: 10.5px;
+      font-weight: 600;
+      padding: 2px 8px;
+      border-radius: 999px;
+    }
+
+    .badge-ok { background: var(--ok-dim); color: var(--ok); border: 1px solid rgba(16, 185, 129, 0.3); }
+    .badge-crit { background: var(--crimson-glow); color: var(--crimson-bright); border: 1px solid rgba(255, 30, 66, 0.4); }
+    .badge-warn { background: var(--warn-dim); color: var(--warn); border: 1px solid rgba(245, 158, 11, 0.3); }
+
+    footer {
+      text-align: center;
+      padding: 12px 0 4px;
+      font-size: 12px;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      color: var(--text-muted);
+    }
+
+    footer span {
+      color: var(--crimson-bright);
+      font-weight: 700;
+    }
+
+    @media (max-width: 980px) {
+      .kpi-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .main-grid { grid-template-columns: 1fr; }
+    }
+
+    @media (max-width: 540px) {
+      .shell { padding: 12px 12px 28px; }
+      .kpi-grid { grid-template-columns: 1fr; }
+      .stepper { grid-template-columns: repeat(5, 1fr); font-size: 9px; }
+    }
+  </style>
+</head>
+<body>
+  <div class="tech-bg"></div>
+  <svg class="tech-circuit" viewBox="0 0 1440 900" preserveAspectRatio="none" aria-hidden="true">
+    <path d="M0 120 H220 L260 160 H520" stroke="#dc143c" stroke-width="0.8" fill="none" />
+    <path d="M1440 240 H1180 L1140 200 H920" stroke="#dc143c" stroke-width="0.8" fill="none" />
+    <path d="M0 740 H180 L220 700 H420" stroke="#dc143c" stroke-width="0.7" fill="none" />
+    <circle cx="260" cy="160" r="3" fill="#ff1e42" />
+    <circle cx="1140" cy="200" r="3" fill="#ff1e42" />
+    <circle cx="220" cy="700" r="3" fill="#ff1e42" />
+  </svg>
+
+  <main class="shell">
+    <!-- TOP HEADER -->
+    <header class="glass topbar">
+      <div class="brand">
+        <div class="brand-mark" aria-hidden="true">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none">
+            <path d="M12 2L20 6V12C20 17.2 16.6 21.4 12 22.8C7.4 21.4 4 17.2 4 12V6L12 2Z" stroke="#ff1e42" stroke-width="1.8"/>
+            <circle cx="12" cy="12" r="3" fill="#ff1e42"/>
+          </svg>
+        </div>
+        <div>
+          <h1>SENTINEL - ERROR <span>REMEDIATION</span></h1>
+          <p>Autonomous Infrastructure Telemetry, Root Cause Analysis &amp; Self-Healing</p>
+        </div>
+      </div>
+
+      <div class="top-actions">
+        <div class="pill" id="health-pill">
+          <span class="dot" id="health-dot"></span>
+          <span id="health-label">ONLINE</span>
+        </div>
+        <button class="btn" id="mode-btn" onclick="toggleMode()">MODE: AUTONOMOUS</button>
+        <button class="btn btn-ghost" onclick="probeNow()">Probe</button>
+        <a class="btn btn-crimson" id="target-link" href="http://127.0.0.1:8001/" target="_blank" rel="noopener">Monitored App ↗</a>
+      </div>
+    </header>
+
+    <!-- KPI STRIP -->
+    <section class="kpi-grid">
+      <article class="glass kpi-card">
+        <div class="kpi-label">Host CPU <span id="collector-tag" class="tag">psutil</span></div>
+        <div class="kpi-value" id="kpi-cpu">--%</div>
+        <div class="kpi-sub">Real OS utilization</div>
+      </article>
+      <article class="glass kpi-card">
+        <div class="kpi-label">Host Memory <span class="tag">RAM</span></div>
+        <div class="kpi-value" id="kpi-mem">--%</div>
+        <div class="kpi-sub" id="kpi-mem-sub">-- / -- GB</div>
+      </article>
+      <article class="glass kpi-card">
+        <div class="kpi-label">Probe Latency <span class="tag" id="kpi-http">HTTP --</span></div>
+        <div class="kpi-value" id="kpi-lat">-- ms</div>
+        <div class="kpi-sub" id="kpi-db">DB Pool: --</div>
+      </article>
+      <article class="glass kpi-card">
+        <div class="kpi-label">Remediations <span class="tag">SQLite</span></div>
+        <div class="kpi-value" id="kpi-resolved">0</div>
+        <div class="kpi-sub" id="kpi-mttr">Avg MTTR: -- s</div>
+      </article>
+    </section>
+
+    <!-- CORE WORKSPACE -->
+    <section class="main-grid">
+      <!-- LEFT: TOPOLOGY + FAULT INJECTION -->
+      <div class="glass panel">
+        <div class="panel-header">
+          <div class="panel-title">Dependency Topology</div>
+          <span class="tag" id="topo-engine">NetworkX DiGraph</span>
+        </div>
+
+        <div class="topology-box">
+          <svg class="topology-svg" id="topology-svg" viewBox="0 0 600 220"></svg>
+        </div>
+
+        <div class="spark-wrap">
+          <div class="spark-meta">
+            Latency Trend
+            <strong id="spark-latest">-- ms</strong>
+          </div>
+          <svg class="spark-svg" id="spark-svg" viewBox="0 0 300 40" preserveAspectRatio="none"></svg>
+        </div>
+
+        <div class="panel-header" style="margin-top: 2px;">
+          <div class="panel-title">Controlled Fault Injection</div>
+          <span class="tag">Live Demo</span>
+        </div>
+        <div class="fault-bar">
+          <button class="fault-btn" onclick="injectFault('db_pool_exhaustion')">DB Pool Exhaustion</button>
+          <button class="fault-btn" onclick="injectFault('auth_service_crash')">Auth Crash (502)</button>
+          <button class="fault-btn" onclick="injectFault('high_latency')">Latency Spike</button>
+          <button class="fault-btn" onclick="injectFault('cache_corruption')">Cache Corrupt (500)</button>
+          <button class="fault-btn" onclick="injectFault('memory_leak')">Memory Leak</button>
+        </div>
+      </div>
+
+      <!-- RIGHT: AI INVESTIGATION & AUTONOMOUS RECOVERY -->
+      <div class="glass panel">
+        <div class="panel-header">
+          <div class="panel-title">Autonomous Remediation Loop</div>
+          <span class="tag" id="inc-code">STANDBY</span>
+        </div>
+
+        <div class="stepper" id="stepper">
+          <div class="step-item" data-step="DETECT">DETECT</div>
+          <div class="step-item" data-step="INVESTIGATE">AI RCA</div>
+          <div class="step-item" data-step="RECOVER">RECOVER</div>
+          <div class="step-item" data-step="VERIFY">VERIFY</div>
+          <div class="step-item" data-step="RESOLVED">VERIFIED</div>
+        </div>
+
+        <div class="diagnosis-card" id="diagnosis-card">
+          <div class="diag-head">
+            <div class="diag-title" id="diag-title">All Systems Nominal</div>
+            <span class="tag" id="diag-engine">Monitoring Active</span>
+          </div>
+          <div class="diag-body" id="diag-body">
+            SENTINEL is continuously probing the monitored FastAPI service and host telemetry. Inject a fault or wait for an anomaly to observe autonomous root cause analysis and self-healing.
+          </div>
+          <ul class="evidence-list" id="evidence-list" style="display:none;"></ul>
+          <div id="action-row" style="display:none; justify-content:flex-end; margin-top:4px;">
+            <button class="btn btn-crimson" id="recover-btn" onclick="triggerManualRecovery()">Execute Remediation</button>
+          </div>
+        </div>
+
+        <div class="panel-header">
+          <div class="panel-title">Operations Stream</div>
+          <span class="tag">Real-Time</span>
+        </div>
+        <div class="log-stream" id="log-stream"></div>
+      </div>
+    </section>
+
+    <!-- INCIDENT HISTORY -->
+    <section class="glass panel">
+      <div class="panel-header">
+        <div class="panel-title">Incident &amp; Recovery Ledger</div>
+        <span class="tag">Persisted in SQLite</span>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Incident</th>
+              <th>Root Node</th>
+              <th>AI Diagnosis</th>
+              <th>Action Executed</th>
+              <th>Verification</th>
+              <th>MTTR</th>
+              <th>Status</th>
+            </tr>
+          </thead>
+          <tbody id="incidents-body">
+            <tr><td colspan="7" style="text-align:center;color:var(--text-muted);">No incidents recorded yet.</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <footer>Made by <span>4nonymous</span></footer>
+  </main>
+
+  <script>
+    let currentState = null;
+
+    function escapeHtml(str) {
+      return String(str ?? "")
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;");
+    }
+
+    function renderTopology(topo) {
+      const svg = document.getElementById("topology-svg");
+      if (!topo || !topo.nodes) return;
+      document.getElementById("topo-engine").textContent = topo.engine || "NetworkX";
+
+      const map = {};
+      topo.nodes.forEach(n => {
+        map[n.id] = { ...n, px: (n.x / 100) * 560 + 20, py: (n.y / 100) * 180 + 20 };
+      });
+
+      let html = `<defs>
+        <marker id="arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+          <path d="M 0 1 L 10 5 L 0 9 z" fill="rgba(220,20,60,0.65)" />
+        </marker>
+      </defs>`;
+
+      (topo.edges || []).forEach(([src, dst]) => {
+        const a = map[src], b = map[dst];
+        if (!a || !b) return;
+        const broken = b.status === "down" || b.status === "degraded";
+        const stroke = broken ? "#ff1e42" : "rgba(255,255,255,0.16)";
+        const dash = broken ? 'stroke-dasharray="5 4"' : "";
+        html += `<line x1="${a.px}" y1="${a.py}" x2="${b.px}" y2="${b.py}" stroke="${stroke}" stroke-width="${broken ? 2 : 1.3}" ${dash} marker-end="url(#arrow)"/>`;
+      });
+
+      topo.nodes.forEach(n => {
+        const p = map[n.id];
+        const isDown = n.status === "down";
+        const isDeg = n.status === "degraded";
+        const fill = isDown ? "rgba(220,20,60,0.28)" : isDeg ? "rgba(245,158,11,0.2)" : "rgba(12,12,15,0.92)";
+        const stroke = isDown ? "#ff1e42" : isDeg ? "#f59e0b" : "rgba(220,20,60,0.45)";
+        const dotColor = isDown ? "#ff1e42" : isDeg ? "#f59e0b" : "#10b981";
+        html += `
+          <g transform="translate(${p.px - 62}, ${p.py - 20})">
+            <rect width="124" height="40" rx="10" fill="${fill}" stroke="${stroke}" stroke-width="1.3"/>
+            <circle cx="14" cy="20" r="4" fill="${dotColor}"/>
+            <text x="25" y="17" fill="#f5f5f7" font-size="11" font-weight="600" font-family="Inter, sans-serif">${escapeHtml(n.label)}</text>
+            <text x="25" y="30" fill="#9ca3af" font-size="9.5" font-family="JetBrains Mono, monospace">${escapeHtml(n.status.toUpperCase())}</text>
+          </g>`;
+      });
+
+      svg.innerHTML = html;
+    }
+
+    function renderSparkline(values) {
+      const svg = document.getElementById("spark-svg");
+      const latest = document.getElementById("spark-latest");
+      if (!values || values.length < 2) {
+        latest.textContent = values && values.length ? `${values[0]} ms` : "-- ms";
+        svg.innerHTML = `<line x1="0" y1="20" x2="300" y2="20" stroke="rgba(220,20,60,0.25)" stroke-width="1.2"/>`;
+        return;
+      }
+      latest.textContent = `${values[values.length - 1]} ms`;
+      const min = Math.min(...values);
+      const max = Math.max(...values, min + 10);
+      const pts = values.map((v, i) => {
+        const x = (i / (values.length - 1)) * 300;
+        const y = 36 - ((v - min) / (max - min)) * 30;
+        return `${x.toFixed(1)},${y.toFixed(1)}`;
+      }).join(" ");
+      svg.innerHTML = `<polyline fill="none" stroke="#ff1e42" stroke-width="1.8" points="${pts}" />`;
+    }
+
+    function renderIncident(inc) {
+      const card = document.getElementById("diagnosis-card");
+      const title = document.getElementById("diag-title");
+      const body = document.getElementById("diag-body");
+      const engine = document.getElementById("diag-engine");
+      const code = document.getElementById("inc-code");
+      const evList = document.getElementById("evidence-list");
+      const actionRow = document.getElementById("action-row");
+      const steps = document.querySelectorAll(".step-item");
+
+      steps.forEach(s => { s.classList.remove("active", "done"); });
+
+      if (!inc) {
+        card.classList.remove("alert-active");
+        code.textContent = "STANDBY";
+        title.textContent = "All Systems Nominal";
+        engine.textContent = "Monitoring Active";
+        body.textContent = "SENTINEL is continuously probing the monitored FastAPI service and host telemetry. Inject a fault to observe autonomous root cause analysis and self-healing.";
+        evList.style.display = "none";
+        actionRow.style.display = "none";
+        return;
+      }
+
+      card.classList.add("alert-active");
+      code.textContent = `${inc.code} • ${inc.severity}`;
+      const diag = inc.diagnosis || {};
+      engine.textContent = `${inc.ai_engine || "AI"} (${diag.confidence || 90}% conf)`;
+      title.textContent = `${diag.action_label || inc.recommended_action} — [${inc.root_node}]`;
+      body.textContent = inc.verification_result || diag.root_cause || diag.summary || "";
+
+      const ev = diag.evidence || [];
+      if (ev.length) {
+        evList.innerHTML = ev.map(item => `<li>${escapeHtml(item)}</li>`).join("");
+        evList.style.display = "flex";
+      } else {
+        evList.style.display = "none";
+      }
+
+      const phaseOrder = {
+        "DETECTED": 0,
+        "INVESTIGATING": 1,
+        "AWAITING_ACTION": 1,
+        "RECOVERING": 2,
+        "VERIFYING": 3,
+        "RESOLVED": 4,
+        "FAILED": 3
+      };
+      const idx = phaseOrder[inc.phase] ?? 0;
+      steps.forEach((el, i) => {
+        if (inc.phase === "RESOLVED" || i < idx) el.classList.add("done");
+        else if (i === idx) el.classList.add("active");
+      });
+
+      const showManualBtn = !currentState.autonomous_mode && inc.phase === "AWAITING_ACTION";
+      actionRow.style.display = showManualBtn ? "flex" : "none";
+    }
+
+    function renderEvents(events) {
+      const box = document.getElementById("log-stream");
+      if (!events || !events.length) return;
+      box.innerHTML = events.map(e => {
+        const cls = (e.tag === "VERIFIED" || e.tag === "SYSTEM") ? (e.tag === "VERIFIED" ? "ok" : "sys") : "";
+        return `<div class="log-line">
+          <span class="log-time">${escapeHtml(e.time)}</span>
+          <span class="log-tag ${cls}">[${escapeHtml(e.tag)}]</span>
+          <span>${escapeHtml(e.message)}</span>
+        </div>`;
+      }).join("");
+    }
+
+    function renderIncidentsTable(rows) {
+      const tbody = document.getElementById("incidents-body");
+      if (!rows || !rows.length) {
+        tbody.innerHTML = `<tr><td colspan="7" style="text-align:center;color:var(--text-muted);">No incidents recorded yet.</td></tr>`;
+        return;
+      }
+      tbody.innerHTML = rows.map(r => {
+        const cls = r.phase === "RESOLVED" ? "badge-ok" : r.phase === "FAILED" ? "badge-crit" : "badge-warn";
+        const diag = r.diagnosis || {};
+        return `<tr>
+          <td><strong style="color:#f5f5f7;font-family:var(--font-mono);">${escapeHtml(r.code)}</strong></td>
+          <td style="font-family:var(--font-mono);color:#fda4af;">${escapeHtml(r.root_node)}</td>
+          <td>${escapeHtml(diag.summary || diag.root_cause || "-")}</td>
+          <td style="font-family:var(--font-mono);">${escapeHtml(r.action_taken || r.recommended_action)}</td>
+          <td>${escapeHtml(r.verification_result || "Pending")}</td>
+          <td style="font-family:var(--font-mono);">${r.mttr_seconds != null ? r.mttr_seconds + "s" : "--"}</td>
+          <td><span class="badge ${cls}">${escapeHtml(r.phase)}</span></td>
+        </tr>`;
+      }).join("");
+    }
+
+    async function refreshState() {
+      try {
+        const res = await fetch("/api/state");
+        const data = await res.json();
+        currentState = data;
+
+        document.getElementById("target-link").href = data.target_url || "http://127.0.0.1:8001/";
+        document.getElementById("mode-btn").textContent = `MODE: ${data.autonomous_mode ? "AUTONOMOUS" : "SUPERVISED"}`;
+
+        const hDot = document.getElementById("health-dot");
+        const hLabel = document.getElementById("health-label");
+        const pStatus = (data.probe && data.probe.status) || "unknown";
+        hDot.className = "dot" + (pStatus === "healthy" ? "" : pStatus === "degraded" ? " warn" : " crimson");
+        hLabel.textContent = pStatus.toUpperCase();
+
+        const host = data.host || {};
+        document.getElementById("collector-tag").textContent = host.collector || "psutil";
+        document.getElementById("kpi-cpu").textContent = `${host.cpu_percent ?? "--"}%`;
+        document.getElementById("kpi-mem").textContent = `${host.memory_percent ?? "--"}%`;
+        document.getElementById("kpi-mem-sub").textContent = `${host.memory_used_gb ?? "--"} / ${host.memory_total_gb ?? "--"} GB`;
+
+        const probe = data.probe || {};
+        document.getElementById("kpi-http").textContent = `HTTP ${probe.http_status || "--"}`;
+        document.getElementById("kpi-lat").textContent = `${probe.latency_ms ?? "--"} ms`;
+        document.getElementById("kpi-db").textContent = `DB Pool: ${probe.db_connections || "--"}`;
+
+        const stats = data.stats || {};
+        document.getElementById("kpi-resolved").textContent = `${stats.resolved_incidents ?? 0} / ${stats.total_incidents ?? 0}`;
+        document.getElementById("kpi-mttr").textContent = `Avg MTTR: ${stats.avg_mttr_seconds ?? 0}s`;
+
+        renderTopology(data.topology);
+        renderSparkline((data.series && data.series.latency_ms) || []);
+        renderIncident(data.active_incident);
+        renderEvents(data.events);
+        renderIncidentsTable(data.incidents);
+      } catch (err) {
+        console.error("State poll failed:", err);
+      }
+    }
+
+    async function toggleMode() {
+      await fetch("/api/mode", { method: "POST", headers: { "Content-Type": "application/json" }, body: "{}" });
+      await refreshState();
+    }
+
+    async function probeNow() {
+      await fetch("/api/probe", { method: "POST" });
+      await refreshState();
+    }
+
+    async function injectFault(fault) {
+      await fetch("/api/fault", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ fault })
+      });
+      setTimeout(refreshState, 350);
+    }
+
+    async function triggerManualRecovery() {
+      if (!currentState || !currentState.active_incident) return;
+      await fetch(`/api/recover/${currentState.active_incident.id}`, { method: "POST" });
+      await refreshState();
+    }
+
+    refreshState();
+    setInterval(refreshState, 1200);
+  </script>
+</body>
+</html>
